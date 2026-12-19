@@ -59,6 +59,14 @@ export const docContent: Record<
             code: "piw                 # terminal workspace\npiw web             # Web UI at 127.0.0.1:8787\npiw web --port 8888 # choose a port",
             note: "Both interfaces use Pi sessions stored on your machine. The TUI returns to its list after you exit Pi.",
           },
+          {
+            title: "Open from Pi",
+            paragraphs: [
+              "Install pi-workspace as a Pi package, then restart Pi or run /reload. Run /workspace inside Pi to open the TUI; press q to return to your original session.",
+            ],
+            code: "pi install npm:pi-workspace\n# Inside Pi, after restarting or running /reload:\n/workspace",
+            note: "The Pi extension is not included in npm version 0.7.0; it will be available in the next release. To try the current checkout, build it and run pi install /path/to/pi-workspace.",
+          },
         ],
       },
       {
@@ -255,6 +263,14 @@ export const docContent: Record<
             paragraphs: ["启动键盘优先的终端工作台，或在浏览器中打开本地 Web UI。"],
             code: "piw                 # 终端工作台\npiw web             # Web UI：127.0.0.1:8787\npiw web --port 8888 # 指定端口",
             note: "两个界面使用同一份本地 Pi 会话。退出 Pi 后，TUI 会自动返回列表。",
+          },
+          {
+            title: "在 Pi 中打开",
+            paragraphs: [
+              "将 pi-workspace 安装为 Pi package，然后重启 Pi 或运行 /reload。在 Pi 中输入 /workspace 打开 TUI；按 q 返回原会话。",
+            ],
+            code: "pi install npm:pi-workspace\n# 重启 Pi 或运行 /reload 后，在 Pi 中输入：\n/workspace",
+            note: "npm 的 0.7.0 版本尚未包含 Pi 扩展，该功能将在下个版本发布。也可以先构建本地仓库，再运行 pi install /path/to/pi-workspace 试用。",
           },
         ],
       },

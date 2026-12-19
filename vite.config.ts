@@ -117,6 +117,7 @@ export default {
       "../server/**/*.test.ts",
       "../shared/**/*.test.ts",
       "../tui/**/*.test.ts",
+      "../extensions/**/*.test.ts",
     ],
   },
 };

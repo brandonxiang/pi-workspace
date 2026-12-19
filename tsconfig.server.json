@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["server/**/*.ts", "tui/**/*.ts"]
+  "include": ["server/**/*.ts", "tui/**/*.ts", "extensions/**/*.ts"]
 }

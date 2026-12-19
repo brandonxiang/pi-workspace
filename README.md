@@ -86,6 +86,21 @@ piw web
 
 Then open <http://127.0.0.1:8787>. Use `piw web --port 8888` for a different port.
 
+### Use inside Pi
+
+The Pi extension is not included in npm version 0.7.0; it will be available in
+the next release. To try it now, use the local checkout instructions below.
+
+Install the Pi package and restart Pi (or run `/reload`):
+
+```bash
+pi install npm:pi-workspace
+```
+
+Run `/workspace` inside Pi to open the workspace TUI. Quit the workspace with
+`q` to return to the original Pi session. For a local checkout, run
+`npm run build` first, then install it with `pi install /path/to/pi-workspace`.
+
 ```bash
 pi-workspace --help    # show all options
 pi-workspace update    # upgrade to the latest release
