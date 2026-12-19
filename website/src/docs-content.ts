@@ -62,9 +62,9 @@ export const docContent: Record<
           {
             title: "Open from Pi",
             paragraphs: [
-              "Install pi-workspace as a Pi package, then restart Pi or run /reload. Run /workspace inside Pi to open the TUI; press q to return to your original session.",
+              "Install pi-workspace as a Pi package, then restart Pi or run /reload. Run /workspace inside Pi to open the TUI; press q to return to your original session. Run /workspace web to start the Web UI in the background and /workspace web stop to stop it. The server stops when the Pi session shuts down or reloads.",
             ],
-            code: "pi install npm:pi-workspace\n# Inside Pi, after restarting or running /reload:\n/workspace",
+            code: "pi install npm:pi-workspace\n# Inside Pi, after restarting or running /reload:\n/workspace\n/workspace web\n/workspace web --port 8888\n/workspace web status\n/workspace web stop",
             note: "The Pi extension is not included in npm version 0.7.0; it will be available in the next release. To try the current checkout, build it and run pi install /path/to/pi-workspace.",
           },
         ],
@@ -267,9 +267,9 @@ export const docContent: Record<
           {
             title: "在 Pi 中打开",
             paragraphs: [
-              "将 pi-workspace 安装为 Pi package，然后重启 Pi 或运行 /reload。在 Pi 中输入 /workspace 打开 TUI；按 q 返回原会话。",
+              "将 pi-workspace 安装为 Pi package，然后重启 Pi 或运行 /reload。在 Pi 中输入 /workspace 打开 TUI；按 q 返回原会话。输入 /workspace web 在后台启动 Web UI，输入 /workspace web stop 停止。Pi 会话关闭或重新加载时，服务也会停止。",
             ],
-            code: "pi install npm:pi-workspace\n# 重启 Pi 或运行 /reload 后，在 Pi 中输入：\n/workspace",
+            code: "pi install npm:pi-workspace\n# 重启 Pi 或运行 /reload 后，在 Pi 中输入：\n/workspace\n/workspace web\n/workspace web --port 8888\n/workspace web status\n/workspace web stop",
             note: "npm 的 0.7.0 版本尚未包含 Pi 扩展，该功能将在下个版本发布。也可以先构建本地仓库，再运行 pi install /path/to/pi-workspace 试用。",
           },
         ],

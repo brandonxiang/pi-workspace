@@ -29,7 +29,12 @@ pi install npm:pi-workspace
 ```
 
 Run `/workspace` inside Pi to open the TUI. Press `q` to return to the original
-session. To try a local checkout now, run `npm run build`, then
+session. Run `/workspace web` to start the Web UI in the background,
+`/workspace web --port 8888` to choose a port, `/workspace web status` to check
+it, and `/workspace web stop` to stop it. The server also stops when the Pi
+session shuts down or reloads.
+
+To try a local checkout now, run `npm run build`, then
 `pi install /path/to/pi-workspace`.
 
 ## Documentation

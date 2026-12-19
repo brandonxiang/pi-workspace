@@ -18,6 +18,7 @@
   "files": [
     "bin",
     "extensions/workspace.ts",
+    "extensions/web.ts",
     "dist-server",
     "dist",
     "scripts",

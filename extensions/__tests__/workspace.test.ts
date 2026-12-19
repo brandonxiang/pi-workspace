@@ -6,6 +6,20 @@ import workspaceExtension from "../workspace.js";
 
 vi.mock("node:child_process", () => ({ spawnSync: vi.fn() }));
 vi.mock("node:fs", () => ({ existsSync: vi.fn() }));
+const web = vi.hoisted(() => ({
+  start: vi.fn(),
+  stop: vi.fn(),
+  url: undefined as string | undefined,
+}));
+vi.mock("../web.js", () => ({
+  WorkspaceWebServer: class {
+    start = web.start;
+    stop = web.stop;
+    get url() {
+      return web.url;
+    }
+  },
+}));
 
 describe("Pi workspace command", () => {
   const notify = vi.fn();
@@ -25,11 +39,14 @@ describe("Pi workspace command", () => {
     vi.clearAllMocks();
     vi.mocked(existsSync).mockReturnValue(true);
     vi.mocked(spawnSync).mockReturnValue({ status: 0 } as never);
+    web.start.mockResolvedValue("http://127.0.0.1:8787");
+    web.stop.mockResolvedValue(true);
     workspaceExtension({
-      registerCommand: (_name, options) => {
+      on: vi.fn(),
+      registerCommand: (_name: string, options: Parameters<ExtensionAPI["registerCommand"]>[1]) => {
         handler = options.handler;
       },
-    } as ExtensionAPI);
+    } as unknown as ExtensionAPI);
   });
 
   const context = (mode = "tui") =>
@@ -64,5 +81,26 @@ describe("Pi workspace command", () => {
     await handler("", context());
     expect(notify).toHaveBeenCalledWith(expect.stringContaining("not built"), "error");
     expect(custom).not.toHaveBeenCalled();
+  });
+
+  it("starts, reports and stops the Web UI without taking over the terminal", async () => {
+    await handler("web --port 1234", context());
+    expect(web.start).toHaveBeenCalledWith(1234);
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("http://127.0.0.1:8787"), "info");
+    await handler("web stop", context());
+    expect(web.stop).toHaveBeenCalledOnce();
+    expect(custom).not.toHaveBeenCalled();
+    web.url = "http://127.0.0.1:1234";
+    await handler("web status", context());
+    expect(notify).toHaveBeenCalledWith("Web UI: http://127.0.0.1:1234", "info");
+    web.url = undefined;
+    await handler("web --port 99999", context());
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("Usage"), "error");
+  });
+
+  it("reports Web UI startup failures", async () => {
+    web.start.mockRejectedValueOnce(new Error("Port 8787 is already in use."));
+    await handler("web", context());
+    expect(notify).toHaveBeenCalledWith("Port 8787 is already in use.", "error");
   });
 });
