@@ -78,4 +78,6 @@ npm install -g pi-workspace
 log "Installed! Run it with:"
 echo ""
 echo "  pi-workspace"
+echo "  piw                # Short alias for the terminal UI"
+echo "  piw web            # Start the Web UI"
 echo ""

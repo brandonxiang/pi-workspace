@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react";
-import type { BubbleItemType, BubbleListProps } from "@ant-design/x/es/bubble";
-import type { Locale, Translator, TranslationKey } from "../../i18n/index";
+import type { BubbleItemType } from "@ant-design/x/es/bubble";
+import type { Locale, Translator } from "../../i18n/index";
 import type { PiHistoryMessage } from "../../types/index";
 import type { PiHistoryTranscriptEntry } from "../../services/pi-session-transcript";
 import { getImageDataUrl } from "../../utils/index";

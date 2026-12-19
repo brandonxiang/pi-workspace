@@ -93,7 +93,10 @@ export default {
   // `import("vite")` stays a runtime import instead of being inlined into the
   // published bundle.
   pack: {
-    entry: ["server/index.ts"],
+    entry: {
+      index: "server/index.ts",
+      tui: "tui/index.ts",
+    },
     outDir: "dist-server",
     format: "esm",
     platform: "node",
@@ -108,6 +111,12 @@ export default {
     // https://vitest.dev/guide/migration/#clearmocks-is-enabled-by-default
     clearMocks: false,
     env: { NODE_ENV: "development" },
-    include: ["**/*.test.ts", "**/*.test.tsx", "../server/**/*.test.ts", "../shared/**/*.test.ts"],
+    include: [
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "../server/**/*.test.ts",
+      "../shared/**/*.test.ts",
+      "../tui/**/*.test.ts",
+    ],
   },
 };

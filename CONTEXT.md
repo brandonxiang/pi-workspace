@@ -1,9 +1,9 @@
 # pi-workspace
 
-pi-workspace is a local workspace for Pi Agent sessions. It runs as a CLI on the
-Workspace Operator's own machine and serves its UI in the browser, so agent
-dialogue, session history, and terminal work all sit around the same Session and
-Workspace.
+pi-workspace is a local workspace for Pi Agent sessions. On the Workspace
+Operator's own machine, `pi-workspace` and its short alias `piw` open the terminal
+UI by default. The `web` subcommand serves the browser UI. Both surfaces work
+with the same Pi Sessions and Workspaces.
 
 ## Language
 

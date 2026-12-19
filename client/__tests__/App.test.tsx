@@ -660,8 +660,8 @@ describe("App sidebar shortcut", () => {
 
   it("queues a following-up message and clears the composer during streaming", async () => {
     seedSelectedPiSession();
-    mockState.pendingChatPromise = new Promise((resolve) => {
-      void resolve;
+    mockState.pendingChatPromise = new Promise(() => {
+      // Keep the request pending while exercising the session controls.
     });
 
     await act(async () => {
@@ -703,8 +703,8 @@ describe("App sidebar shortcut", () => {
 
   it("sends steering immediately from Cmd+Enter and renders it inside the transcript", async () => {
     seedSelectedPiSession();
-    mockState.pendingChatPromise = new Promise((resolve) => {
-      void resolve;
+    mockState.pendingChatPromise = new Promise(() => {
+      // Keep the request pending while exercising the session controls.
     });
 
     await act(async () => {
@@ -755,8 +755,8 @@ describe("App sidebar shortcut", () => {
 
   it("removes any queued following-up message from the sender queue", async () => {
     seedSelectedPiSession();
-    mockState.pendingChatPromise = new Promise((resolve) => {
-      void resolve;
+    mockState.pendingChatPromise = new Promise(() => {
+      // Keep the request pending while exercising the session controls.
     });
 
     await act(async () => {

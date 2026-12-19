@@ -2,12 +2,7 @@ import { Suspense, lazy } from "react";
 import Input from "antd/es/input";
 import Modal from "antd/es/modal";
 import type { Locale, Translator } from "../../i18n/index";
-import type {
-  InteractiveSudoUpgrade,
-  LauncherMode,
-  QueuedComposerMessage,
-  VersionUpgradeTarget,
-} from "../../types/index";
+import type { InteractiveSudoUpgrade, LauncherMode, VersionUpgradeTarget } from "../../types/index";
 import type { PiSessionProject } from "../../types/index";
 
 const TerminalPanel = lazy(async () => {

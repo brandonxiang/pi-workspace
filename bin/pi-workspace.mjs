@@ -175,18 +175,35 @@ async function ensureBuild(env) {
   await run(npmCmd, ["run", "build"], env);
 }
 
+async function ensureTuiBuild(env) {
+  const hasTuiBuild = existsSync(resolve(projectRoot, "dist-server", "tui.mjs"));
+  if (hasTuiBuild) return;
+
+  const canBuildFromSource =
+    existsSync(resolve(projectRoot, "tui")) && existsSync(resolve(projectRoot, "package.json"));
+
+  if (!canBuildFromSource) {
+    throw new Error("Bundled TUI build output is missing from this package.");
+  }
+
+  console.log(`[${cliName}] TUI build output not found, running npm run build:server...`);
+  await run(npmCmd, ["run", "build:server"], env);
+}
+
 // ── CLI ──
 
 const HELP_TEXT = `Usage: ${cliName} [options] [command]
 
-Start the built service
+Launch the terminal UI by default. Alias: piw
 
 Options:
   -v, --version    Show the installed version
-  --port <number>  Override PORT for the service
+  --port <number>  Override PORT for the web command
   -h, --help       Show this help message
 
 Commands:
+  web                 Start the Web UI at http://127.0.0.1:8787
+  tui                 Launch the terminal UI (same as the default command)
   check               Check whether a newer version is available
   update              Check for updates and upgrade to the latest version
   help                Show this help message`;
@@ -236,6 +253,12 @@ function parseArgv(argv) {
     );
   }
 
+  if (options.port !== undefined && positionals[0] !== "web" && positionals[0] !== "help") {
+    throw new UsageError(
+      `error: --port is only supported by the web command. Use "${cliName} web --port ${options.port}".`,
+    );
+  }
+
   return { help: false, version: false, options, positionals };
 }
 
@@ -244,13 +267,34 @@ function printHelp() {
 }
 
 async function runCommand(command, options) {
-  if (command === undefined) {
+  if (command === "web") {
     const env = options.port ? { PORT: options.port } : {};
 
     await ensureBuild(env);
     await run(process.execPath, ["dist-server/index.mjs"], {
       ...env,
       NODE_ENV: "production",
+    });
+    return;
+  }
+
+  if (command === undefined || command === "tui") {
+    await ensureTuiBuild({});
+    const tuiEntry = resolve(projectRoot, "dist-server", "tui.mjs");
+    await new Promise((resolvePromise, reject) => {
+      const child = spawn(process.execPath, [tuiEntry], {
+        cwd: process.cwd(),
+        stdio: "inherit",
+        env: process.env,
+      });
+      child.on("error", reject);
+      child.on("exit", (code) => {
+        if (code === 0 || code === null) {
+          resolvePromise();
+          return;
+        }
+        reject(new Error(`TUI exited with code ${code}`));
+      });
     });
     return;
   }

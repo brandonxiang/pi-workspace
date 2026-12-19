@@ -2,10 +2,14 @@
 
 ## Project Goal
 
-Build and maintain a browser-based agent dialogue tool backed by
-`@earendil-works/pi-coding-agent` as an SDK dependency.
+Build and maintain a local Pi workspace backed by `@earendil-works/pi-coding-agent`
+as an SDK dependency. `pi-workspace` and `piw` open the TUI by default;
+`pi-workspace web` and `piw web` start the browser UI.
 
 ## Development Commands
+
+The development toolchain requires Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x,
+or 26+.
 
 - Install dependencies: `pnpm install`
 - Run static checks (format + lint + type): `pnpm run check`
@@ -13,11 +17,11 @@ Build and maintain a browser-based agent dialogue tool backed by
 - Run tests: `pnpm run test`
 - Typecheck (client + server): `pnpm run typecheck`
 - Build client + server: `pnpm run build`
-- Production start after build: `pnpm start`
+- Production Web UI after build: `pnpm start`
 
-`pnpm run check` type-checks through the Oxlint type-aware path (tsgolint),
+`pnpm run check` type-checks through the Oxlint type-aware path (`tsrs-lint`),
 because `lint.options.typeAware` and `typeCheck` are both enabled in
-`vite.config.ts`. `pnpm run typecheck` runs `tsc` and stays in `pnpm run build`
+`vite.config.ts`. `pnpm run typecheck` runs `tsrs` and stays in `pnpm run build`
 as the authoritative pre-publish gate.
 
 ## Key Files
@@ -81,6 +85,14 @@ Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.de
 ## Built-in Commands vs Scripts
 
 `vp <name>` runs a built-in command. `vp run <name>` runs a `package.json` script or a `vite.config.ts` task. Scripts cannot overwrite built-ins, so `vp dev` and `vp run dev` may do different things. Check `package.json` and `vite.config.ts` first, and run `vp run <name>` when the project defines a script or task with that name.
+
+## Imports
+
+Import `defineConfig` from `vite-plus` in `vite.config.ts`. Import test APIs from `vite-plus/test`, for example `import { describe, expect, it } from 'vite-plus/test'`, not from `vitest`. A single `vite-plus` install provides them.
+
+## Running Scripts
+
+Run TypeScript and JavaScript files with `vpx <file>`, for example `vpx ./scripts/seed.ts --dry-run`. It handles enums, decorators, JSX, and tsconfig `paths`, so do not add `tsx` or `ts-node` to run scripts. `vpx --watch <file>` reruns the file when a file it uses changes, in place of `tsx watch`. `vp node <file>` runs plain Node.js.
 
 ## Tool Versions
 
