@@ -173,11 +173,23 @@ expose it to a network you do not control.
 The npm package ships as a CLI with the TUI, API server, and browser assets:
 
 - `pnpm release` runs the test and build checks, prompts for the next version,
-  creates the release commit and Git tag, pushes them, and publishes to npm.
+  creates the release commit and Git tag, pushes them, publishes to npm, and
+  creates a GitHub Release.
 - Publishing runs `prepack`, which builds `dist/client` and `dist-server`.
 - The tarball contains only the CLI entrypoint and built runtime assets.
 - `pi-workspace` and `piw` start the bundled TUI from `dist-server/tui.mjs`.
 - `pi-workspace web` and `piw web` start the bundled server from `dist-server/index.mjs`.
+
+To create the GitHub Release automatically, provide a `GITHUB_TOKEN` with
+permission to create releases. If you use the GitHub CLI, you can run:
+
+```bash
+export GITHUB_TOKEN="$(gh auth token)"
+pnpm release
+```
+
+Without a token, release-it falls back to opening GitHub in a browser to create
+the release.
 
 ## Documentation
 

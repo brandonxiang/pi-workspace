@@ -11,6 +11,6 @@
     "tagAnnotation": "Release v${version}"
   },
   "github": {
-    "release": false
+    "release": true
   }
 }
