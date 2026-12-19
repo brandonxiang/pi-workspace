@@ -90,6 +90,51 @@ describe("Website", () => {
     expect(container.querySelector("#compare dt")?.textContent).toBe("优点");
   });
 
+  it("opens a directly linked TUI guide and navigates to the Web UI guide", async () => {
+    history.replaceState(null, "", "/#docs/tui");
+    await act(async () => root.render(<Website />));
+
+    expect(container.querySelector('nav a[href="#docs"]')?.getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(container.querySelector(".docs-article h1")?.textContent).toBe(
+      "Everything, a keystroke away.",
+    );
+    expect(container.querySelector(".docs-key-table")?.textContent).toContain("Tab / h / l");
+    expect(document.title).toBe("Terminal UI — pi-workspace");
+
+    await act(async () => {
+      const changed = new Promise<void>((resolve) =>
+        window.addEventListener("hashchange", () => resolve(), { once: true }),
+      );
+      container.querySelector<HTMLAnchorElement>('.docs-sidebar a[href="#docs/web"]')?.click();
+      await changed;
+    });
+
+    expect(container.querySelector(".docs-article h1")?.textContent).toBe(
+      "A little more room to work.",
+    );
+    expect(container.querySelector(".docs-article")?.textContent).toContain("piw web");
+    expect(
+      container.querySelector('.docs-sidebar a[href="#docs/web"]')?.getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  it("localizes the current documentation page without changing the link", async () => {
+    history.replaceState(null, "", "/#docs/configuration");
+    await act(async () => root.render(<Website />));
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-locale="zh"]')?.click(),
+    );
+
+    expect(location.hash).toBe("#docs/configuration");
+    expect(container.querySelector(".docs-article h1")?.textContent).toBe("沿用已有的设置。");
+    expect(document.title).toBe("配置 — pi-workspace");
+    expect(container.querySelector(".docs-article")?.textContent).toContain(
+      "PI_BIN=/path/to/pi piw",
+    );
+  });
+
   it("switches to Chinese in place and persists the preference", async () => {
     await act(async () => root.render(<Website />));
 

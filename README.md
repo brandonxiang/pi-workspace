@@ -105,13 +105,14 @@ There is nothing to configure if you already use Pi locally. The Web UI server r
 
 When Command Code credentials are found, the server fetches live models from
 `https://api.commandcode.ai/provider/v1/models` and registers them under the
-`commandcode` provider. Provider keys can also be supplied through `.env` as
-runtime overrides.
+`commandcode` provider. Provider keys can also be supplied as runtime
+environment variables.
 
-To change the port, create a `.env` from `.env.example` and set `PORT`:
+To change the Web UI port, pass `--port` or set `PORT` in the shell:
 
 ```bash
-cp .env.example .env
+piw web --port 8888
+PORT=8888 piw web
 ```
 
 ## Development
@@ -161,13 +162,11 @@ Some decisions that shape the code:
 
 ## Security
 
-Web dialogue sessions start with `noTools: "all"`, so chat cannot execute shell
-commands or mutate files. The server binds to `127.0.0.1` and has no
-authentication of its own, which makes it a local tool — do not expose the port
-to a network you do not control.
-
-Before enabling tools or remote access, add authentication, workspace isolation,
-and permission prompts.
+Web dialogue sessions currently use the Pi SDK's configured or default tools,
+which can include shell commands and file changes. Terminal mode runs the native
+Pi CLI with its own tools. Review your Pi configuration before using either.
+The server binds to `127.0.0.1` and has no authentication of its own; do not
+expose it to a network you do not control.
 
 ## Packaging and release
 
@@ -182,6 +181,7 @@ The npm package ships as a CLI with the TUI, API server, and browser assets:
 
 ## Documentation
 
+- [User guides](https://pi-workspace.brandonxiang.top/#docs) — installation, TUI, Web UI, and configuration.
 - [CONTEXT.md](CONTEXT.md) — the project's domain vocabulary.
 - [docs/adr/](docs/adr/) — architecture decision records.
 

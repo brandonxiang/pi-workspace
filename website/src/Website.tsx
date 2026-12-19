@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { comparisonContent } from "./comparison";
 import { InstallCommand } from "./components/InstallCommand";
+import { Documentation } from "./components/Documentation";
 import { PiComparison } from "./components/PiComparison";
 import { ProductStage } from "./components/ProductStage";
 import { siteContent, type Locale } from "./content";
+import { docContent, resolveDocId } from "./docs-content";
 import {
   persistLocale,
   persistTheme,
@@ -28,15 +30,23 @@ const themeLabel = { light: "☾", dark: "☀" } as const;
 export function Website() {
   const [locale, setLocale] = useState<Locale>(readInitialLocale);
   const [theme, setTheme] = useState<Theme>(readInitialTheme);
-  const [isComparison, setIsComparison] = useState(() => window.location.hash === "#compare");
+  const [hash, setHash] = useState(() => window.location.hash);
+  const isComparison = hash === "#compare";
+  const docId = resolveDocId(hash);
   const content = siteContent[locale];
   const comparison = comparisonContent[locale];
-  const title = isComparison ? `${comparison.title} — pi-workspace` : content.meta.title;
-  const description = isComparison ? comparison.description : content.meta.description;
+  const doc = docId ? docContent[locale].pages.find((page) => page.id === docId) : undefined;
+  const title = doc
+    ? `${doc.nav} — pi-workspace`
+    : isComparison
+      ? `${comparison.title} — pi-workspace`
+      : content.meta.title;
+  const description =
+    doc?.summary ?? (isComparison ? comparison.description : content.meta.description);
 
   useEffect(() => {
     function selectPage() {
-      setIsComparison(window.location.hash === "#compare");
+      setHash(window.location.hash);
     }
 
     window.addEventListener("hashchange", selectPage);
@@ -44,9 +54,11 @@ export function Website() {
   }, []);
 
   useEffect(() => {
-    const anchor = document.getElementById(window.location.hash.slice(1));
+    const anchor = docId
+      ? document.getElementById("documentation")
+      : document.getElementById(window.location.hash.slice(1));
     (anchor ?? document.getElementById("top"))?.scrollIntoView?.({ behavior: "instant" });
-  }, [isComparison]);
+  }, [docId, isComparison]);
 
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
@@ -90,11 +102,18 @@ export function Website() {
           <span>pi-workspace</span>
         </a>
         <nav className="site-nav" aria-label="Primary navigation">
-          <a className="page-tab" href="#top" aria-current={!isComparison ? "page" : undefined}>
+          <a
+            className="page-tab"
+            href="#top"
+            aria-current={!isComparison && !docId ? "page" : undefined}
+          >
             {content.navigation.overview}
           </a>
           <a className="page-tab" href="#compare" aria-current={isComparison ? "page" : undefined}>
             {content.navigation.comparison}
+          </a>
+          <a className="page-tab" href="#docs" aria-current={docId ? "page" : undefined}>
+            {locale === "zh" ? "文档" : "Docs"}
           </a>
           <a href="#features">{content.navigation.features}</a>
           <a href="#workflow">{content.navigation.workflow}</a>
@@ -135,7 +154,8 @@ export function Website() {
       </header>
 
       {isComparison && <PiComparison locale={locale} />}
-      <main id="top" hidden={isComparison}>
+      {docId && <Documentation locale={locale} pageId={docId} />}
+      <main id="top" hidden={isComparison || Boolean(docId)}>
         <section className="hero-section" aria-labelledby="hero-title">
           <div className="hero-grid">
             <div className="hero-copy">
@@ -144,6 +164,17 @@ export function Website() {
               </p>
               <h1 id="hero-title">{content.hero.title}</h1>
               <p className="hero-description">{content.hero.description}</p>
+              <div className="hero-doc-links">
+                <a href="#docs/start">
+                  {locale === "zh" ? "阅读文档" : "Read the docs"} <span aria-hidden="true">↗</span>
+                </a>
+                <a href="#docs/tui">
+                  TUI <span aria-hidden="true">↗</span>
+                </a>
+                <a href="#docs/web">
+                  Web UI <span aria-hidden="true">↗</span>
+                </a>
+              </div>
               <InstallCommand
                 command={content.install.command}
                 altCommand={content.install.altCommand}

@@ -96,7 +96,7 @@ export const siteContent: Record<Locale, SiteContent> = {
       eyebrow: "Local workspace for Pi Agent",
       title: "Your Pi sessions, in one focused workspace.",
       description:
-        "Move between streamed agent dialogue, session history, and a live project terminal without losing the thread of your work.",
+        "Find and resume Pi sessions in the terminal, or bring your conversations and project terminal into the browser.",
       compatibility: "Uses your existing Pi credentials, models, and local sessions.",
       viewGithub: "View source on GitHub",
     },
@@ -127,14 +127,14 @@ export const siteContent: Record<Locale, SiteContent> = {
       eyebrow: "One working context",
       title: "Stay with the work, not the window switching.",
       description:
-        "pi-workspace keeps the three surfaces you use most around the same Session and Workspace.",
+        "Choose the keyboard-first TUI or the Web UI. Both work with your local Pi sessions.",
     },
     capabilities: [
       {
         key: "sessions",
         title: "Continue Sessions",
-        description: "Browse local Pi history and return to the exact Session you were working in.",
-        detail: "Deep links keep the active Session and panel state shareable on your machine.",
+        description: "Search your local projects in the TUI and resume any Pi session.",
+        detail: "Exit Pi to return to the refreshed project and session list.",
       },
       {
         key: "dialogue",
@@ -158,7 +158,7 @@ export const siteContent: Record<Locale, SiteContent> = {
       sourceTitle: "Your machine",
       sourceDetail: "Pi auth, custom models, Session storage, and Workspace paths",
       bridgeTitle: "pi-workspace",
-      bridgeDetail: "A focused browser surface served locally",
+      bridgeDetail: "A terminal workspace and a local browser UI",
       resultTitle: "One active Session",
       resultDetail: "Dialogue, history, and terminal around the same work",
     },
@@ -171,8 +171,9 @@ export const siteContent: Record<Locale, SiteContent> = {
       localDetail: "Read existing Pi session storage without moving it into a hosted account.",
       credentialsTitle: "Existing credentials",
       credentialsDetail: "Reuse Pi authentication and model configuration already on your machine.",
-      safeTitle: "Conservative defaults",
-      safeDetail: "Online chat starts without shell or file-mutation tools enabled.",
+      safeTitle: "Pi tools",
+      safeDetail:
+        "Sessions can use Pi tools, including shell and file operations; review your Pi configuration.",
     },
     footer: {
       tagline: "A focused local workspace for Pi Agent.",
@@ -198,8 +199,7 @@ export const siteContent: Record<Locale, SiteContent> = {
     hero: {
       eyebrow: "Pi Agent 的本地工作台",
       title: "把你的 Pi Sessions，带进一个专注的工作台。",
-      description:
-        "在流式 Agent 对话、Session 历史和项目终端之间切换，而不丢失正在推进的工作脉络。",
+      description: "在终端中查找并恢复 Pi 会话，或在浏览器中继续对话、查看历史和使用项目终端。",
       compatibility: "直接使用已有的 Pi 凭据、模型和本地 Sessions。",
       viewGithub: "在 GitHub 查看源码",
     },
@@ -228,14 +228,14 @@ export const siteContent: Record<Locale, SiteContent> = {
     capabilitiesIntro: {
       eyebrow: "一个工作上下文",
       title: "专注于工作，而不是来回切窗口。",
-      description: "pi-workspace 把你最常用的三个界面放在同一个 Session 与 Workspace 周围。",
+      description: "选择键盘优先的 TUI 或浏览器界面，两者都使用本地 Pi 会话。",
     },
     capabilities: [
       {
         key: "sessions",
         title: "继续 Sessions",
-        description: "浏览本地 Pi 历史，回到上次正在推进的准确 Session。",
-        detail: "深层链接会保留当前 Session 和面板状态，方便在本机直接返回。",
+        description: "在 TUI 搜索本地项目，并恢复任意 Pi 会话。",
+        detail: "退出 Pi 后返回刷新后的项目和会话列表。",
       },
       {
         key: "dialogue",
@@ -257,7 +257,7 @@ export const siteContent: Record<Locale, SiteContent> = {
       sourceTitle: "你的机器",
       sourceDetail: "Pi 凭据、自定义模型、Session 存储与 Workspace 路径",
       bridgeTitle: "pi-workspace",
-      bridgeDetail: "在本地提供的专注浏览器界面",
+      bridgeDetail: "终端工作台与本地浏览器界面",
       resultTitle: "一个活跃 Session",
       resultDetail: "围绕同一项工作的对话、历史与终端",
     },
@@ -269,8 +269,8 @@ export const siteContent: Record<Locale, SiteContent> = {
       localDetail: "读取现有 Pi Session 存储，无需迁移到托管账户。",
       credentialsTitle: "已有凭据",
       credentialsDetail: "复用本机已有的 Pi 身份验证与模型配置。",
-      safeTitle: "保守的默认设置",
-      safeDetail: "在线对话默认不会启用 Shell 或文件修改工具。",
+      safeTitle: "Pi 工具",
+      safeDetail: "会话可使用 Pi 工具，包括 Shell 和文件操作；请检查你的 Pi 配置。",
     },
     footer: {
       tagline: "Pi Agent 的专注本地工作台。",
