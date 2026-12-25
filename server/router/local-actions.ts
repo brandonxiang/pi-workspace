@@ -11,6 +11,8 @@ import {
   readSessionName,
 } from "../utils/session-helpers.js";
 import type { LocalActionRequest } from "../model/index.js";
+import { getDurableSessionHandle } from "../utils/durable-runtime.js";
+import { createDurableLocalActionContext } from "../utils/durable-local-actions.js";
 
 export function registerLocalActionRoutes(server: HttpServer) {
   server.post("/api/pi-local-actions", async (request, reply) => {
@@ -29,6 +31,16 @@ export function registerLocalActionRoutes(server: HttpServer) {
     }
 
     try {
+      const durableHandle = await getDurableSessionHandle(piSessionId);
+      if (durableHandle) {
+        const result = await executeServerLocalAction(
+          command.name as Extract<AppSlashCommandName, "session" | "export" | "name" | "compact">,
+          body.args || "",
+          createDurableLocalActionContext(durableHandle),
+        );
+        return { result };
+      }
+
       const persistedSession = await createPersistedPiSession(piSessionId);
       if (!persistedSession) {
         reply.code(404);

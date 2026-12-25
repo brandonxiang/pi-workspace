@@ -252,6 +252,7 @@ export default function App() {
     selectedModelSupportsImages,
     piHistoryMessages,
     piSessionDetailLoaded: Boolean(piSessionDetail),
+    isDurablePiSession: piSessionDetail?.session.runtime === "durable",
     setPiSessionDetail,
     setPiLocalMessages,
     setPiPendingMessages,

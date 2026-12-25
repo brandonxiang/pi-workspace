@@ -129,6 +129,7 @@ export interface PiSessionDetail {
   projectName: string;
   created: string;
   modified: string;
+  runtime?: "durable";
 }
 
 export interface PiSessionDetailResponse {
