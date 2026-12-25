@@ -1,6 +1,12 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir, SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+  isDurablePiSession,
+  loadDurableSessionCatalog,
+  loadDurableSessionDetailById,
+  type DurableSessionCatalogItem,
+} from "./durable-runtime.js";
 
 /**
  * Session data types and grouping utilities for Pi sessions.
@@ -231,6 +237,7 @@ export interface PiSessionDetailResponse {
     projectName: string;
     created: string;
     modified: string;
+    runtime?: "durable";
   };
   messages: PiHistoryMessage[];
 }
@@ -769,9 +776,66 @@ export function invalidatePiSessionCatalogCache() {
   piSessionCatalogCache.invalidate();
 }
 
+function mergeDurableSessionsIntoProjects(
+  projects: PiSessionProject[],
+  durableSessions: DurableSessionCatalogItem[],
+): PiSessionProject[] {
+  if (durableSessions.length === 0) return projects;
+
+  const statuses = readSessionStatuses(getAgentDir());
+  const groups = new Map<string, PiSessionSummary[]>();
+  for (const item of durableSessions) {
+    const cwd = item.cwd || "";
+    if (!groups.has(cwd)) groups.set(cwd, []);
+    const stored = statuses[item.id];
+    const status: SessionStatus =
+      stored && VALID_STATUSES.has(stored)
+        ? stored
+        : item.messageCount === 0
+          ? "initializing"
+          : "pending_review";
+    groups.get(cwd)!.push({
+      id: item.id,
+      name: item.name,
+      firstMessage: truncateFirstMessage(item.firstMessage),
+      messageCount: item.messageCount,
+      created: toIsoString(item.created),
+      modified: toIsoString(item.modified),
+      status,
+    });
+  }
+
+  const merged = new Map<string, PiSessionProject>();
+  for (const project of projects) {
+    merged.set(project.path, { ...project, sessions: [...project.sessions] });
+  }
+  for (const [cwd, sessions] of groups) {
+    const existing = merged.get(cwd);
+    if (existing) {
+      existing.sessions.push(...sessions);
+    } else {
+      merged.set(cwd, {
+        name: extractProjectName(cwd),
+        path: cwd,
+        sessions,
+      });
+    }
+  }
+
+  return [...merged.values()]
+    .map((project) => ({
+      ...project,
+      sessions: project.sessions.sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified)),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function loadPiSessionProjects() {
-  const sessions = await piSessionCatalogCache.get();
-  return groupSessionsByProject(sessions);
+  const [sessions, durableSessions] = await Promise.all([
+    piSessionCatalogCache.get(),
+    loadDurableSessionCatalog(),
+  ]);
+  return mergeDurableSessionsIntoProjects(groupSessionsByProject(sessions), durableSessions);
 }
 
 export function readAllSessionStatuses(): SessionStatusMap {
@@ -801,6 +865,10 @@ export function setSessionLifecycleStatusDefault(sessionId: string, target: Sess
 }
 
 export async function loadPiSessionDetailById(sessionId: string) {
+  if (await isDurablePiSession(sessionId)) {
+    return loadDurableSessionDetailById(sessionId);
+  }
+
   const sessions = await piSessionCatalogCache.get();
   const match = findSessionById(sessions, sessionId);
   if (!match) return null;
@@ -810,6 +878,8 @@ export async function loadPiSessionDetailById(sessionId: string) {
 }
 
 export async function loadPiSessionContextById(sessionId: string) {
+  if (await isDurablePiSession(sessionId)) return null;
+
   const sessions = await piSessionCatalogCache.get();
   const match = findSessionById(sessions, sessionId);
   if (!match) return null;

@@ -15,6 +15,20 @@ import {
 } from "../utils/pi-sessions.js";
 import { createLocalModelRegistry } from "../utils/auth.js";
 import { piSessions } from "../utils/session-helpers.js";
+import {
+  createDurableSession,
+  deleteDurableSessionsByCwd,
+  getDurableSessionHandle,
+  isDurablePiSession,
+  isDurableRuntimeEnabled,
+  loadDurableSessionContextUsage,
+} from "../utils/durable-runtime.js";
+import {
+  prepareDurableWatch,
+  streamDurableWatch,
+  writeDurableSseHeaders,
+} from "../utils/durable-chat.js";
+import { setSessionLifecycleStatusDefault } from "../utils/pi-sessions.js";
 
 export function registerPiSessionRoutes(server: HttpServer) {
   server.post("/api/pi-sessions", async (request, reply) => {
@@ -25,10 +39,15 @@ export function registerPiSessionRoutes(server: HttpServer) {
     }
 
     try {
-      const sm = SessionManager.create(cwd.trim());
-      // Force-write the session header to disk so listAll() finds it.
-      // SessionManager.create() defers writes until an assistant message appears.
-      (sm as unknown as { _rewriteFile(): void })._rewriteFile();
+      if (isDurableRuntimeEnabled()) {
+        const created = await createDurableSession(cwd.trim());
+        if (!created) throw new Error("Durable runtime is not enabled");
+      } else {
+        const sm = SessionManager.create(cwd.trim());
+        // Force-write the session header to disk so listAll() finds it.
+        // SessionManager.create() defers writes until an assistant message appears.
+        (sm as unknown as { _rewriteFile(): void })._rewriteFile();
+      }
       invalidatePiSessionCatalogCache();
       const projects = await loadPiSessionProjects();
       return { projects };
@@ -49,6 +68,47 @@ export function registerPiSessionRoutes(server: HttpServer) {
       return {
         error: error instanceof Error ? error.message : "Failed to list Pi sessions",
       };
+    }
+  });
+
+  server.get("/api/pi-sessions/:sessionId/stream", async (request, reply) => {
+    const { sessionId } = request.params as { sessionId?: string };
+    if (!sessionId?.trim()) {
+      reply.code(400);
+      return { error: "sessionId is required" };
+    }
+
+    try {
+      const handle = await getDurableSessionHandle(sessionId);
+      if (!handle) {
+        reply.code(404);
+        return { error: "Pi session not found" };
+      }
+
+      const probe = await prepareDurableWatch(handle);
+      if (!probe.active) {
+        reply.code(204).send();
+        return;
+      }
+
+      reply.hijack();
+      const raw = reply.raw;
+      writeDurableSseHeaders(raw);
+      setSessionLifecycleStatusDefault(sessionId, "in_progress");
+      try {
+        await streamDurableWatch({ handle, raw, watch: probe.watch });
+      } finally {
+        setSessionLifecycleStatusDefault(sessionId, "pending_review");
+        if (!raw.writableEnded) raw.end();
+      }
+      return;
+    } catch (error) {
+      if (!reply.hijacked && !reply.sent) {
+        reply.code(500);
+        return {
+          error: error instanceof Error ? error.message : "Failed to stream Pi session",
+        };
+      }
     }
   });
 
@@ -99,12 +159,23 @@ export function registerPiSessionRoutes(server: HttpServer) {
         rmSync(sessionDir, { recursive: true, force: true });
       }
 
+      // Clean up durable sessions recorded for this project
+      const deletedDurableIds = await deleteDurableSessionsByCwd(projectPath);
+      let durableIds: string[] | null = null;
+      if (deletedDurableIds.length > 0) {
+        invalidatePiSessionCatalogCache();
+        durableIds = deletedDurableIds;
+      }
+
       // Clean up any Pi agent sessions cached in memory for this project
       const projectSessions = (await loadPiSessionProjects()).find((p) => p.path === projectPath);
       if (projectSessions) {
         for (const session of projectSessions.sessions) {
           piSessions.delete(session.id);
         }
+      }
+      for (const id of durableIds ?? []) {
+        piSessions.delete(id);
       }
 
       invalidatePiSessionCatalogCache();
@@ -125,6 +196,11 @@ export function registerPiSessionRoutes(server: HttpServer) {
     }
 
     try {
+      if (await isDurablePiSession(sessionId)) {
+        const contextUsage = await loadDurableSessionContextUsage(sessionId);
+        return { contextUsage: contextUsage ?? null };
+      }
+
       // Try the cached Pi agent session first (gives real-time usage)
       const cached = piSessions.get(sessionId);
       if (cached) {

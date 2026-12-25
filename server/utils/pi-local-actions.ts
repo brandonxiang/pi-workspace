@@ -37,9 +37,9 @@ export type SessionCompactionResult = {
 export interface ServerLocalActionContext {
   compactSession(customInstructions?: string): Promise<SessionCompactionResult>;
   exportToHtml(): Promise<string>;
-  exportToJsonl(): string;
+  exportToJsonl(): string | Promise<string>;
   getSessionName(): Promise<string>;
-  getSessionStats(): SessionStatsSnapshot;
+  getSessionStats(): SessionStatsSnapshot | Promise<SessionStatsSnapshot>;
   setSessionName(name: string): Promise<void>;
 }
 
@@ -108,13 +108,14 @@ export async function executeServerLocalAction(
     case "session":
       return {
         title: "Session",
-        content: formatSessionStats(context.getSessionStats()),
+        content: formatSessionStats(await context.getSessionStats()),
         status: "info",
       };
 
     case "export": {
       const format = normalizeExportFormat(args);
-      const filePath = format === "html" ? await context.exportToHtml() : context.exportToJsonl();
+      const filePath =
+        format === "html" ? await context.exportToHtml() : await context.exportToJsonl();
       return {
         title: "Export",
         content: `Exported the current session as \`${format}\` to \`${filePath}\`.`,

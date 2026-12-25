@@ -13,6 +13,7 @@ import {
   loadPiSessionDetailById,
   findSessionById,
 } from "./pi-sessions.js";
+import { getDurableSessionMeta, renameDurableSession } from "./durable-runtime.js";
 
 const sessions = new Map<string, AgentSessionRecord>();
 // Cache Pi agent sessions keyed by Pi session ID so they persist across requests.
@@ -124,6 +125,11 @@ export async function persistSessionName(sessionId: string, name: string) {
     return trimmedName;
   }
 
+  if (await getDurableSessionMeta(sessionId)) {
+    await renameDurableSession(sessionId, trimmedName);
+    return trimmedName;
+  }
+
   const allSessions = await SessionManager.listAll();
   const match = findSessionById(allSessions, sessionId);
   if (!match) {
@@ -139,6 +145,11 @@ export async function readSessionName(sessionId: string) {
   const localSession = sessions.get(sessionId);
   if (localSession) {
     return localSession.session.sessionManager.getSessionName() || "";
+  }
+
+  const durable = await getDurableSessionMeta(sessionId);
+  if (durable) {
+    return durable.meta.name?.trim() || "";
   }
 
   const detail = await loadPiSessionDetailById(sessionId);

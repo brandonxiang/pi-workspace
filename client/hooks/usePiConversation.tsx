@@ -54,6 +54,7 @@ export interface UsePiConversationOptions {
   selectedModelSupportsImages: boolean;
   piHistoryMessages: PiHistoryMessage[];
   piSessionDetailLoaded: boolean;
+  isDurablePiSession: boolean;
   setPiSessionDetail: Dispatch<SetStateAction<PiSessionDetailResponse | null>>;
   setPiLocalMessages: Dispatch<SetStateAction<PiHistoryMessage[]>>;
   setPiPendingMessages: Dispatch<SetStateAction<PiHistoryMessage[]>>;
@@ -74,6 +75,7 @@ export function usePiConversation(options: UsePiConversationOptions) {
     selectedModelSupportsImages,
     piHistoryMessages,
     piSessionDetailLoaded,
+    isDurablePiSession,
     setPiSessionDetail,
     setPiLocalMessages,
     setPiPendingMessages,
@@ -89,6 +91,8 @@ export function usePiConversation(options: UsePiConversationOptions) {
   const [selectedImage, setSelectedImage] = useState<ImageAttachment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isDurableWatching, setIsDurableWatching] = useState(false);
+  const [durableWatchAttempt, setDurableWatchAttempt] = useState(0);
   const [draftAssistant, setDraftAssistant] = useState("");
   const [draftError, setDraftError] = useState<string | null>(null);
   const [draftThinking, setDraftThinking] = useState("");
@@ -105,6 +109,7 @@ export function usePiConversation(options: UsePiConversationOptions) {
   const followUpDrainRequestedRef = useRef(false);
 
   const selectedPiSessionId = activePanelView.kind === "pi" ? activePanelView.sessionId : null;
+  const isAgentBusy = isStreaming || isDurableWatching;
 
   function updateQueuedFollowUps(
     updater: (current: QueuedComposerMessage[]) => QueuedComposerMessage[],
@@ -169,11 +174,11 @@ export function usePiConversation(options: UsePiConversationOptions) {
           <div className="thinking-content">{draftThinking}</div>
         </div>
       ),
-      streaming: isStreaming,
+      streaming: isAgentBusy,
       status: "updating" as const,
       header: <MessageHeader label={t("chat.myPi")} meta={t("chat.streaming")} />,
     };
-  }, [draftThinking, draftThinkingVisible, isStreaming, t]);
+  }, [draftThinking, draftThinkingVisible, isAgentBusy, t]);
 
   const streamingAssistantBubbleItem = useMemo<BubbleItemType | null>(() => {
     if (!draftAssistant) return null;
@@ -182,11 +187,11 @@ export function usePiConversation(options: UsePiConversationOptions) {
       key: "assistant-streaming",
       role: "assistant",
       content: draftAssistant,
-      streaming: isStreaming,
+      streaming: isAgentBusy,
       status: "updating" as const,
       header: <MessageHeader label={t("chat.myPi")} meta={t("chat.streaming")} />,
     };
-  }, [draftAssistant, isStreaming, t]);
+  }, [draftAssistant, isAgentBusy, t]);
 
   const streamingErrorBubbleItem = useMemo<BubbleItemType | null>(() => {
     if (!draftError) return null;
@@ -341,6 +346,39 @@ export function usePiConversation(options: UsePiConversationOptions) {
     }
 
     return body.result;
+  }
+
+  async function submitDurableFollowUpMessage(message: QueuedComposerMessage) {
+    if (activePanelView.kind !== "pi") return;
+
+    const response = await fetch("/api/chat/follow-up", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-pi-session-id": activePanelView.sessionId,
+      },
+      body: JSON.stringify({
+        ...selectedModel,
+        prompt: message.content,
+        thinkingLevel:
+          (localStorage.getItem(THINKING_LEVEL_STORAGE_KEY) as ThinkingLevel | null) || "high",
+        images: message.image
+          ? [
+              {
+                name: message.image.name,
+                mimeType: message.image.mimeType,
+                size: message.image.size,
+                data: message.image.data,
+              },
+            ]
+          : undefined,
+      }),
+    });
+
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error || `Request failed with ${response.status}`);
+    }
   }
 
   async function submitSteeringMessage(messageText: string, image: ImageAttachment | null) {
@@ -644,7 +682,7 @@ export function usePiConversation(options: UsePiConversationOptions) {
     const trimmed = messageText.trim();
     if ((!trimmed && !selectedImage) || activePanelView.kind !== "pi") return;
 
-    if (isStreaming) {
+    if (isAgentBusy) {
       if (mode === "steering") {
         const queuedImage = selectedImage;
         const steeringContent = trimmed || t("composer.defaultImagePrompt");
@@ -667,11 +705,25 @@ export function usePiConversation(options: UsePiConversationOptions) {
         });
         return;
       }
-      queueFollowUpMessage({
+      const nextFollowUp: QueuedComposerMessage = {
         id: crypto.randomUUID(),
         content: trimmed || t("composer.defaultImagePrompt"),
         image: selectedImage || undefined,
-      });
+      };
+      if (isDurablePiSession && piSessionDetailLoaded) {
+        setQueuedFollowUps((current) => [...current, nextFollowUp]);
+        setInput("");
+        setSelectedImage(null);
+        setError(null);
+        void submitDurableFollowUpMessage(nextFollowUp).catch((followUpError) => {
+          setQueuedFollowUps((current) => current.filter((item) => item.id !== nextFollowUp.id));
+          setError(
+            followUpError instanceof Error ? followUpError.message : t("errors.unexpectedChat"),
+          );
+        });
+        return;
+      }
+      queueFollowUpMessage(nextFollowUp);
       setInput("");
       setSelectedImage(null);
       setError(null);
@@ -703,8 +755,9 @@ export function usePiConversation(options: UsePiConversationOptions) {
   async function drainNextQueuedFollowUp() {
     if (
       activePanelView.kind !== "pi" ||
+      isDurablePiSession ||
       followUpDrainInFlightRef.current ||
-      isStreaming ||
+      isAgentBusy ||
       queuedFollowUps.length === 0
     ) {
       return;
@@ -738,8 +791,9 @@ export function usePiConversation(options: UsePiConversationOptions) {
   useEffect(() => {
     if (
       activePanelView.kind !== "pi" ||
+      isDurablePiSession ||
       !piSessionDetailLoaded ||
-      isStreaming ||
+      isAgentBusy ||
       queuedFollowUps.length === 0
     ) {
       return;
@@ -753,7 +807,125 @@ export function usePiConversation(options: UsePiConversationOptions) {
 
     followUpDrainAttemptedSessionRef.current = activePanelView.sessionId;
     void drainNextQueuedFollowUp();
-  }, [activePanelView, isStreaming, piSessionDetailLoaded, queuedFollowUps.length]);
+  }, [
+    activePanelView,
+    isDurablePiSession,
+    isAgentBusy,
+    piSessionDetailLoaded,
+    queuedFollowUps.length,
+  ]);
+
+  useEffect(() => {
+    if (
+      activePanelView.kind !== "pi" ||
+      !isDurablePiSession ||
+      !piSessionDetailLoaded ||
+      isStreaming
+    ) {
+      return;
+    }
+
+    const sessionId = activePanelView.sessionId;
+    const controller = new AbortController();
+    let cancelled = false;
+    let started = false;
+    let sawActivity = false;
+    let streamState = createPiSessionStreamingState(panelMode);
+
+    const resetDurableDraft = () => {
+      setDraftAssistant("");
+      setDraftError(null);
+      setDraftThinking("");
+      setDraftThinkingVisible(false);
+      setDraftToolMessages(new Map());
+    };
+
+    const syncDurableDraft = () => {
+      setDraftAssistant(streamState.assistant);
+      setDraftError(streamState.error);
+      setDraftThinkingVisible(streamState.thinkingVisible);
+      setDraftThinking(streamState.visibleThinking);
+      setDraftToolMessages(new Map(streamState.activeToolMessages));
+    };
+
+    const run = async () => {
+      try {
+        const response = await fetch(`/api/pi-sessions/${encodeURIComponent(sessionId)}/stream`, {
+          headers: { Accept: "text/event-stream" },
+          signal: controller.signal,
+        });
+        if (cancelled || response.status === 204 || !response.body) return;
+        if (!response.ok) return;
+
+        started = true;
+        sawActivity = true;
+        setIsDurableWatching(true);
+
+        await readEventStream(response, (streamEvent) => {
+          if (cancelled) return;
+          streamState = applyPiSessionStreamingEvent(streamState, streamEvent);
+
+          if (streamEvent.type === "error") {
+            setError(streamEvent.error);
+          }
+
+          if (streamEvent.type === "thinking" || streamEvent.type === "delta") {
+            sawActivity = true;
+            streamState = flushPiSessionThinking(streamState);
+            setSessionStatusInProjects(sessionId, "in_progress");
+          }
+
+          syncDurableDraft();
+
+          if (streamEvent.type === "done") {
+            sawActivity = true;
+            streamState = createPiSessionStreamingState(panelMode);
+            resetDurableDraft();
+            void loadPiSessionDetail(sessionId)
+              .then((detail) => {
+                if (!cancelled) setPiSessionDetail(detail);
+              })
+              .catch(() => {});
+          }
+        });
+      } catch (watchError) {
+        if (cancelled) return;
+        if (watchError instanceof DOMException && watchError.name === "AbortError") return;
+      } finally {
+        if (!cancelled) {
+          if (started) setIsDurableWatching(false);
+          if (sawActivity) {
+            resetDurableDraft();
+            setQueuedFollowUps([]);
+            setSessionStatusInProjects(sessionId, "pending_review");
+            try {
+              const detail = await loadPiSessionDetail(sessionId);
+              if (!cancelled) setPiSessionDetail(detail);
+            } catch {
+              // Keep the current transcript when the refresh fails.
+            }
+            fetchContextUsage(sessionId);
+            if (!cancelled) setDurableWatchAttempt((current) => current + 1);
+          }
+        }
+      }
+    };
+
+    void run();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (started) setIsDurableWatching(false);
+    };
+  }, [
+    activePanelView,
+    isDurablePiSession,
+    piSessionDetailLoaded,
+    isStreaming,
+    durableWatchAttempt,
+    panelMode,
+  ]);
 
   function handleSenderSubmit(messageText: string) {
     void submitMessage(messageText);
@@ -806,7 +978,7 @@ export function usePiConversation(options: UsePiConversationOptions) {
     error,
     setError,
     draftError,
-    isStreaming,
+    isStreaming: isStreaming || isDurableWatching,
     queuedFollowUps,
     removeQueuedFollowUp,
     resetStreamingDraft,

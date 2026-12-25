@@ -18,6 +18,12 @@ import {
 } from "./router/pi-plugins.js";
 import { loadPiSessionContextById } from "./utils/pi-sessions.js";
 import { createPersistedPiSession } from "./utils/session-helpers.js";
+import {
+  closeDurableRuntime,
+  getDurableRuntime,
+  getDurableSessionMeta,
+  isDurableRuntimeEnabled,
+} from "./utils/durable-runtime.js";
 
 import { registerHealthRoute } from "./router/health.js";
 import { registerChatRoutes } from "./router/chat.js";
@@ -118,6 +124,9 @@ async function buildServer(): Promise<{
   });
   registerPiPluginRoutes(server, {
     resolveSessionCommands: async (sessionId) => {
+      const durable = await getDurableSessionMeta(sessionId);
+      if (durable) return [];
+
       const record = await createPersistedPiSession(sessionId);
       if (!record) return null;
 
@@ -129,6 +138,9 @@ async function buildServer(): Promise<{
       return result.commands;
     },
     resolveSessionCwd: async (sessionId) => {
+      const durable = await getDurableSessionMeta(sessionId);
+      if (durable) return durable.meta.cwd;
+
       const context = await loadPiSessionContextById(sessionId);
       return context?.session.cwd ?? null;
     },
@@ -140,6 +152,10 @@ async function buildServer(): Promise<{
   registerLocalActionRoutes(server);
   registerModelRoutes(server);
   registerChatRoutes(server);
+
+  if (isDurableRuntimeEnabled()) {
+    await getDurableRuntime();
+  }
 
   // ──────── Client ────────
   if (isDev) {
@@ -213,6 +229,10 @@ const { server, vite, versionManager } = await buildServer();
 // so the port is released promptly for the next process.
 process.on("SIGTERM", async () => {
   killAllTerminals();
+
+  try {
+    await closeDurableRuntime();
+  } catch {}
 
   try {
     await vite?.close();

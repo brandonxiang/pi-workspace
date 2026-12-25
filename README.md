@@ -47,6 +47,17 @@ The Web UI uses your local Pi configuration and binds to `127.0.0.1`. It has no
 authentication of its own. Pi's configured tools may run commands and modify
 files, so review your configuration before use.
 
+## Durable runtime (experimental)
+
+Set `PI_WORKSPACE_DURABLE=1` to create new Web UI sessions with the optional
+`@earendil-works/pi-durable` runtime. This stores conversation state in SQLite
+at `~/.pi/agent/durable/workspace.sqlite` (override with
+`PI_WORKSPACE_DURABLE_DB`), keeps answers recoverable across refresh,
+disconnect, and server restart, and queues steering/follow-up input while the
+agent is busy. Existing Pi Session files remain available to the Pi CLI; clear
+the flag to keep using the legacy runtime for new sessions. See
+[docs/adr/008-adopt-pi-durable-runtime.md](docs/adr/008-adopt-pi-durable-runtime.md).
+
 ## Development
 
 The development toolchain requires Node.js 22.22.2+ on the 22.x line,

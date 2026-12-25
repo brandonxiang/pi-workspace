@@ -10,6 +10,14 @@ import { sendEvent } from "../utils/helpers.js";
 import { getOrCreateSession, createPersistedPiSession } from "../utils/session-helpers.js";
 import { buildAgentEndStreamEvent } from "../utils/chat-streaming.js";
 import { setSessionLifecycleStatusDefault } from "../utils/pi-sessions.js";
+import {
+  DurableRequestError,
+  streamDurableChat,
+  submitDurableFollowUp,
+  submitDurableSteer,
+  validateDurableImageSupport,
+} from "../utils/durable-chat.js";
+import { getDurableSessionHandle } from "../utils/durable-runtime.js";
 import type { ChatRequest } from "../model/index.js";
 
 export function registerChatRoutes(server: HttpServer) {
@@ -38,9 +46,23 @@ export function registerChatRoutes(server: HttpServer) {
       return { error: "prompt is required" };
     }
 
+    let durableHandle: Awaited<ReturnType<typeof getDurableSessionHandle>> = null;
+    if (piSessionId) {
+      try {
+        durableHandle = await getDurableSessionHandle(piSessionId);
+      } catch (error) {
+        reply.code(500);
+        return {
+          error: error instanceof Error ? error.message : "Failed to open Pi durable session",
+        };
+      }
+    }
+
     if (images.length > 0) {
       try {
-        if (piSessionId) {
+        if (durableHandle) {
+          await validateDurableImageSupport(durableHandle, requestedProvider, requestedModelId);
+        } else if (piSessionId) {
           const persistedSession = await createPersistedPiSession(
             piSessionId,
             requestedProvider,
@@ -76,7 +98,7 @@ export function registerChatRoutes(server: HttpServer) {
           }
         }
       } catch (error) {
-        reply.code(500);
+        reply.code(error instanceof DurableRequestError ? error.statusCode : 500);
         return {
           error: error instanceof Error ? error.message : "Failed to validate image model support",
         };
@@ -93,6 +115,29 @@ export function registerChatRoutes(server: HttpServer) {
     });
 
     try {
+      if (durableHandle) {
+        if (piSessionId) {
+          setSessionLifecycleStatusDefault(piSessionId, "in_progress");
+        }
+        try {
+          await streamDurableChat({
+            handle: durableHandle,
+            raw,
+            prompt,
+            images,
+            provider: requestedProvider,
+            modelId: requestedModelId,
+            thinkingLevel: body.thinkingLevel,
+            instructions: body.systemPrompt?.trim() || undefined,
+          });
+        } finally {
+          if (piSessionId) {
+            setSessionLifecycleStatusDefault(piSessionId, "pending_review");
+          }
+        }
+        return;
+      }
+
       const persistedSession = piSessionId
         ? await createPersistedPiSession(piSessionId, requestedProvider, requestedModelId)
         : null;
@@ -230,6 +275,22 @@ export function registerChatRoutes(server: HttpServer) {
     }
 
     try {
+      const durableHandle = await getDurableSessionHandle(piSessionId);
+      if (durableHandle) {
+        if (images.length > 0) {
+          await validateDurableImageSupport(durableHandle, requestedProvider, requestedModelId);
+        }
+        await submitDurableSteer(durableHandle, {
+          prompt,
+          images,
+          provider: requestedProvider,
+          modelId: requestedModelId,
+          thinkingLevel: body.thinkingLevel,
+          instructions: body.systemPrompt?.trim() || undefined,
+        });
+        return { ok: true };
+      }
+
       const persistedSession = await createPersistedPiSession(
         piSessionId,
         requestedProvider,
@@ -252,9 +313,61 @@ export function registerChatRoutes(server: HttpServer) {
       );
       return { ok: true };
     } catch (error) {
-      reply.code(500);
+      reply.code(error instanceof DurableRequestError ? error.statusCode : 500);
       return {
         error: error instanceof Error ? error.message : "Failed to steer Pi session",
+      };
+    }
+  });
+
+  server.post("/api/chat/follow-up", async (request, reply) => {
+    const body = request.body as ChatRequest;
+    const requestedProvider = body.provider;
+    const requestedModelId = body.model;
+    const piSessionId = request.headers["x-pi-session-id"] as string | undefined;
+    let images: ImageContent[];
+
+    try {
+      images = parseImages(body.images);
+    } catch (error) {
+      reply.code(400);
+      return {
+        error: error instanceof Error ? error.message : "Invalid image attachment",
+      };
+    }
+
+    const prompt = getPromptOrDefault(body.prompt, images);
+    if (!piSessionId?.trim()) {
+      reply.code(400);
+      return { error: "Pi session id is required" };
+    }
+    if (!prompt) {
+      reply.code(400);
+      return { error: "prompt is required" };
+    }
+
+    try {
+      const durableHandle = await getDurableSessionHandle(piSessionId);
+      if (!durableHandle) {
+        reply.code(404);
+        return { error: "Pi session not found" };
+      }
+      if (images.length > 0) {
+        await validateDurableImageSupport(durableHandle, requestedProvider, requestedModelId);
+      }
+      const result = await submitDurableFollowUp(durableHandle, {
+        prompt,
+        images,
+        provider: requestedProvider,
+        modelId: requestedModelId,
+        thinkingLevel: body.thinkingLevel,
+        instructions: body.systemPrompt?.trim() || undefined,
+      });
+      return result;
+    } catch (error) {
+      reply.code(error instanceof DurableRequestError ? error.statusCode : 500);
+      return {
+        error: error instanceof Error ? error.message : "Failed to queue follow-up Pi input",
       };
     }
   });
